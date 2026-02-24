@@ -1,0 +1,8 @@
+name = "prompthub"
+main = "src/index.ts"
+compatibility_date = "2024-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "prompthub"
+database_id = "YOUR_D1_DATABASE_ID"
