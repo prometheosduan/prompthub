@@ -5,4 +5,4 @@ compatibility_date = "2024-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "prompthub"
-database_id = "YOUR_D1_DATABASE_ID"
+database_id = "3671fd26-781b-4d97-8652-352ee4b34db0"

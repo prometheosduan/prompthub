@@ -2,14 +2,14 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { drizzle } from 'drizzle-orm/d1';
 import { logs } from './db/schema';
-import { eq, desc, sql } from 'drizzle-orm';
+import { eq, desc, sql, count } from 'drizzle-orm';
 import ui from './ui';
 
 const app = new Hono<{ Bindings: { DB: D1Database } }>();
 
 app.use('/*', cors());
 
-// 前端页面
+// 首页
 app.get('/', ui);
 
 // 记录日志
@@ -35,7 +35,7 @@ app.post('/api/logs', async (c) => {
 app.get('/api/logs', async (c) => {
   const db = drizzle(c.env.DB);
   const page = parseInt(c.req.query('page') || '1');
-  const limit = parseInt(c.req.query('limit') || '20');
+  const limit = parseInt(c.req.query('limit') || '10');
   const offset = (page - 1) * limit;
 
   const result = await db.select().from(logs)
@@ -43,7 +43,10 @@ app.get('/api/logs', async (c) => {
     .limit(limit)
     .offset(offset);
 
-  return c.json({ logs: result, page, limit });
+  const totalResult = await db.select({ count: count() }).from(logs);
+  const total = totalResult[0]?.count || 0;
+
+  return c.json({ logs: result, page, limit, total });
 });
 
 // 日志详情
@@ -64,22 +67,28 @@ app.get('/api/logs/:id', async (c) => {
 app.get('/api/stats', async (c) => {
   const db = drizzle(c.env.DB);
 
-  const total = await db.select({ count: sql<number>`count(*)` }).from(logs);
-  const avgLatency = await db.select({ avg: sql<number>`avg(latency_ms)` }).from(logs);
+  const totalResult = await db.select({ count: count() }).from(logs);
+  const total = totalResult[0]?.count || 0;
+
+  const avgResult = await db.select({ avg: sql<number>`avg(${logs.latencyMs})` }).from(logs);
+  const avgLatency = avgResult[0]?.avg || 0;
+
   const byModel = await db.select({
     model: logs.model,
-    count: sql<number>`count(*)`,
+    count: count(),
   }).from(logs).groupBy(logs.model);
+
   const byStatus = await db.select({
     status: logs.status,
-    count: sql<number>`count(*)`,
+    count: count(),
   }).from(logs).groupBy(logs.status);
 
   return c.json({
-    total: total[0]?.count || 0,
-    avgLatency: avgLatency[0]?.avg || 0,
+    total,
+    avgLatency,
     byModel,
     byStatus,
+    trend: [],
   });
 });
 
